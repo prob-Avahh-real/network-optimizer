@@ -25,3 +25,16 @@ jobs:
         run: uv run ruff check .
       - name: Test with pytest
         run: uv run pytest -v --tb=short
+      - name: Validate JSON diagnostic schema
+        run: uv run python -c "from network_optimizer.report.json_report import load_schema; load_schema(); print('schema ok')"
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: ShellCheck ops scripts
+        run: |
+          shellcheck scripts/deploy/*.sh scripts/fonts/*.sh scripts/vps/*.sh
+          bash -n scripts/deploy/*.sh scripts/fonts/*.sh scripts/vps/*.sh

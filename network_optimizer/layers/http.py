@@ -15,7 +15,6 @@ import urllib.error
 import ssl
 from urllib.parse import urlparse
 import http.client
-import json
 
 from ..core import LayerDiagnosis, Finding, Severity
 
@@ -48,7 +47,6 @@ def _check_cache(headers: dict) -> list[Finding]:
     cache_control = headers.get("Cache-Control", headers.get("cache-control", ""))
     etag = headers.get("ETag", headers.get("etag", ""))
     last_mod = headers.get("Last-Modified", headers.get("last-modified", ""))
-    expires = headers.get("Expires", headers.get("expires", ""))
 
     if cache_control:
         if "max-age=" in cache_control or "s-maxage=" in cache_control:
@@ -98,9 +96,7 @@ def _check_cache(headers: dict) -> list[Finding]:
 
 def diagnose(host: str) -> LayerDiagnosis:
     """Run Layer 3 HTTP/传输层 diagnostics."""
-    parsed = urlparse(host)
     url = host if "://" in host else f"https://{host}"
-    hostname = parsed.hostname or host
 
     diag = LayerDiagnosis(layer_name="HTTP/传输层", layer_index=3, duration_ms=0)
     findings = []

@@ -1,5 +1,7 @@
 # ============================================================
 # 自动生成: 网络延迟优化 — Nginx 压缩配置
+# schema: netops.config.v1
+# 目标域名: {{ domain }}
 # 使用方法: 将此文件内容加入 nginx.conf 的 http 块
 # 验证: nginx -t && nginx -s reload
 # ============================================================
@@ -8,8 +10,8 @@
 gzip on;
 gzip_vary on;
 gzip_proxied any;
-gzip_comp_level 6;
-gzip_min_length 256;
+gzip_comp_level {{ gzip_comp_level }};
+gzip_min_length {{ gzip_min_length }};
 gzip_types
     text/plain
     text/css
@@ -23,16 +25,25 @@ gzip_types
     font/ttf
     font/otf;
 
+{% if enable_brotli %}
+# ---- Brotli 压缩 (需 ngx_brotli 模块) ----
+# 安装: https://github.com/google/ngx_brotli
+brotli on;
+brotli_comp_level {{ brotli_comp_level }};
+brotli_types text/plain text/css text/xml text/javascript
+             application/javascript application/json image/svg+xml;
+{% else %}
 # ---- Brotli 压缩 (需 ngx_brotli 模块) ----
 # 安装: https://github.com/google/ngx_brotli
 # brotli on;
-# brotli_comp_level 6;
+# brotli_comp_level {{ brotli_comp_level }};
 # brotli_types text/plain text/css text/xml text/javascript
 #              application/javascript application/json image/svg+xml;
+{% endif %}
 
 # ---- 静态资源缓存 ----
 location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
-    expires 1y;
+    expires {{ static_expires }};
     add_header Cache-Control "public, immutable";
     add_header Vary "Accept-Encoding";
 }

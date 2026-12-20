@@ -14,7 +14,6 @@ import time
 import urllib.request
 import urllib.error
 import re
-from urllib.parse import urlparse
 import json
 
 from ..core import LayerDiagnosis, Finding, Severity
@@ -116,12 +115,11 @@ def _analyze_data_format(url: str, headers: dict, body: str) -> list[Finding]:
     """Check data format efficiency."""
     results = []
     content_type = headers.get("Content-Type", headers.get("content-type", ""))
-    content_length = headers.get("Content-Length", headers.get("content-length", "0"))
 
     # Check if JSON and measure size
     if "json" in content_type.lower():
         try:
-            parsed = json.loads(body)
+            json.loads(body)
             body_bytes = len(body.encode("utf-8"))
             if body_bytes > 100000:
                 results.append(Finding(
@@ -157,9 +155,7 @@ def _analyze_data_format(url: str, headers: dict, body: str) -> list[Finding]:
 
 def diagnose(host: str) -> LayerDiagnosis:
     """Run Layer 4 应用层 diagnostics."""
-    parsed = urlparse(host)
     url = host if "://" in host else f"https://{host}"
-    hostname = parsed.hostname or host
 
     diag = LayerDiagnosis(layer_name="应用层", layer_index=4, duration_ms=0)
     findings = []
@@ -176,7 +172,7 @@ def diagnose(host: str) -> LayerDiagnosis:
             content_type = resp.headers.get("Content-Type", "")
             body = resp.read().decode("utf-8", errors="replace")[:50000]
             headers = dict(resp.headers)
-    except Exception as e:
+    except Exception:
         elapsed = (time.monotonic() - start) * 1000
         body = ""
         headers = {}
@@ -207,7 +203,6 @@ def diagnose(host: str) -> LayerDiagnosis:
         # Check script loading strategy
         async_scripts = len(re.findall(r'<script[^>]+async[^>]+src=', body, re.IGNORECASE))
         defer_scripts = len(re.findall(r'<script[^>]+defer[^>]+src=', body, re.IGNORECASE))
-        head_scripts = len(re.findall(r'<head>.*<script[^>]*src=.*</head>', body, re.IGNORECASE | re.DOTALL))
 
         if async_scripts + defer_scripts > 0:
             findings.append(Finding(

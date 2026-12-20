@@ -1,11 +1,14 @@
 # 📋 网络优化部署清单
 
+**目标域名:** `{{ domain }}`  
+**配置 schema:** `netops.config.v1`
+
 ## 服务端 (运维执行)
 
 ### Nginx 配置
-- [ ] `nginx-gzip.conf` → 加入 http 块，启用 Gzip/Brotli 压缩
+- [ ] `nginx-gzip.conf` → 加入 http 块，启用 Gzip{% if enable_brotli %}/Brotli{% endif %} 压缩 (level {{ gzip_comp_level }})
 - [ ] `nginx-cache.conf` → 加入 server 块，设置 Cache-Control + ETag
-- [ ] `nginx-http2.conf` → 替换 server 块，启用 HTTP/2 + TLS 1.3 + KeepAlive
+- [ ] `nginx-http2.conf` → 替换 server 块，启用 {% if enable_http2 %}HTTP/2 + {% endif %}TLS 1.3 + KeepAlive
 - [ ] 验证: `nginx -t && nginx -s reload`
 
 ### CDN 配置 (如用 Cloudflare)
@@ -35,16 +38,27 @@
 - [ ] CSS 拆分 critical/non-critical
 - [ ] Bundle 分析: 移除未使用的依赖
 
+{% if findings_warn or findings_critical %}
+## 本次诊断待处理项
+
+{% for item in findings_critical %}
+- [ ] 严重: {{ item }}
+{% endfor %}
+{% for item in findings_warn %}
+- [ ] 警告: {{ item }}
+{% endfor %}
+{% endif %}
+
 ## 验证
 
 运行以下命令验证优化效果:
 
 ```bash
 # 优化前基准
-netopt https://your-api.com --multi 5 --md before.md
+netopt https://{{ domain }} --multi 5 --md before.md
 
 # 应用配置后验证
-netopt https://your-api.com --multi 5 --md after.md
+netopt https://{{ domain }} --multi 5 --md after.md
 
 # 对比报告
 diff before.md after.md

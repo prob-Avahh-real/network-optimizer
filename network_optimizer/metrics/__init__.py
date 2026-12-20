@@ -1,6 +1,5 @@
 """Metrics collection — gather raw timing data for all layers."""
 
-import time
 import statistics
 from dataclasses import dataclass, field
 

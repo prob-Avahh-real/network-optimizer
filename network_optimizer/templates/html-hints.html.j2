@@ -1,0 +1,27 @@
+<!-- ============================================================
+自动生成: 网络延迟优化 — HTML Resource Hints
+schema: netops.config.v1
+目标域名: {{ domain }}
+使用方法: 将此片段加入 HTML <head> 中
+============================================================ -->
+
+<!-- DNS 预解析 — 提前解析关键第三方域名 -->
+{% for host in prefetch_hosts %}
+<link rel="dns-prefetch" href="//{{ host }}">
+{% endfor %}
+
+<!-- Preconnect — 提前建立完整连接 (DNS + TCP + TLS) -->
+{% for host in preconnect_hosts %}
+<link rel="preconnect" href="https://{{ host }}">
+{% endfor %}
+
+<!-- Preload — 提前加载首屏关键资源 -->
+{% for asset in preload_assets %}
+<link rel="preload" href="{{ asset.href }}" as="{{ asset.as }}"{% if asset.type %} type="{{ asset.type }}"{% endif %}{% if asset.crossorigin %} crossorigin{% endif %}>
+{% endfor %}
+
+<!-- 图片懒加载 -->
+<img src="{{ lazy_placeholder }}" loading="lazy" alt="...">
+
+<!-- 脚本异步加载 -->
+<script src="{{ deferred_script }}" defer></script>

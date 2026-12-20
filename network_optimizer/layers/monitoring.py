@@ -8,9 +8,6 @@ Checks:
   - Long-term trend tracking
 """
 
-import time
-import statistics
-from typing import Optional
 
 from ..core import LayerDiagnosis, Finding, Severity
 
@@ -153,7 +150,6 @@ def diagnose(target: str, layer_results: list = None) -> LayerDiagnosis:
     ))
 
     # Check 6: Health score
-    total_findings = len(findings)
     critical = sum(1 for f in findings if f.severity == Severity.CRITICAL)
     warn = sum(1 for f in findings if f.severity == Severity.WARN)
 

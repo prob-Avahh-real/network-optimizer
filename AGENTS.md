@@ -1,6 +1,6 @@
 # network_optimizer
 
-🔧 网络延迟优化 Agent (Network Optimizer) 5 层诊断模型 快速开始 cd network_optimizer 诊断一个网站 python -m network_optimizer https://example.com 生成 JSON 报告 python -m network_optimizer https://example.com --json 2>/dev/null 多轮采样统计 (10 轮) python -m network_optimizer https://example.com --multi 10
+🔧 网络延迟优化 Agent (Network Optimizer) 5 层诊断模型 快速开始 诊断一个网站 python -m network_optimizer https://example.com 生成版本化 JSON 报告 python -m network_optimizer https://example.com --json 2>/dev/null 多轮采样统计 (10 轮) python -m network_optimizer https://example.com --multi 10 预览优化 python -m network_optimizer https://example.com --optimize --dry-run
 
 ## 用途与 Target 判定
 
@@ -21,7 +21,7 @@
 
 ## 状态
 
-已归档。默认只做必要修复与知识库同步，不新开大范围需求。
+Wave 1 NetOps 底座改造中。测试只用 pytest；mutating 命令必须支持 `--dry-run`。
 
 ## 助手约束
 

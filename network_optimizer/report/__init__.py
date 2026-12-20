@@ -1,11 +1,24 @@
 """Report generation — formats diagnostic results into readable output."""
 
 from datetime import datetime
-from typing import TextIO
-import sys
 
-from ..core import NetworkProfile, Severity, Finding, LayerDiagnosis
+from ..core import Finding, LayerDiagnosis, NetworkProfile, Severity
 from ..metrics import MetricsStore
+from .json_report import SCHEMA_ID, SCHEMA_VERSION, build_json_report, validate_json_report
+
+__all__ = [
+    "SCHEMA_ID",
+    "SCHEMA_VERSION",
+    "build_json_report",
+    "generate_markdown_report",
+    "print_finding",
+    "print_findings_detail",
+    "print_header",
+    "print_layer_header",
+    "print_metrics",
+    "print_summary",
+    "validate_json_report",
+]
 
 # ANSI colors
 GREEN = "\033[32m"
@@ -85,7 +98,7 @@ def print_summary(profile: NetworkProfile, store: MetricsStore | None = None) ->
 
     # Layer breakdown
     print(f"  {BOLD}各层耗时分解:{RESET}")
-    max_name = max(len(l.layer_name) for l in profile.layers)
+    max_name = max(len(layer.layer_name) for layer in profile.layers)
     for layer in profile.layers:
         bar_len = max(1, int(layer.duration_ms / max(1, profile.total_duration_ms) * 30))
         bar = f"{'█' * bar_len}{'░' * (30 - bar_len)}"
@@ -122,9 +135,9 @@ def print_summary(profile: NetworkProfile, store: MetricsStore | None = None) ->
 
     # Optimization priority
     print(f"  {BOLD}优化优先级建议:{RESET}")
-    print(f"    1. 先解决所有严重问题 (✗)")
-    print(f"    2. 再优化警告项 (⚠)")
-    print(f"    3. 最后微调 OK 项中的建议")
+    print("    1. 先解决所有严重问题 (✗)")
+    print("    2. 再优化警告项 (⚠)")
+    print("    3. 最后微调 OK 项中的建议")
     print()
 
 
@@ -162,54 +175,54 @@ def print_findings_detail(profile: NetworkProfile) -> None:
 def generate_markdown_report(profile: NetworkProfile, store: MetricsStore | None = None) -> str:
     """Generate a markdown report that can be saved to file."""
     lines = []
-    lines.append(f"# 🔍 网络延迟优化诊断报告")
-    lines.append(f"")
+    lines.append("# 🔍 网络延迟优化诊断报告")
+    lines.append("")
     lines.append(f"**目标:** `{profile.target}`  ")
     lines.append(f"**时间:** {datetime.fromtimestamp(profile.timestamp).strftime('%Y-%m-%d %H:%M:%S')}  ")
     lines.append(f"**健康评分:** {profile.health_score}/100  ")
     lines.append(f"**总耗时:** {profile.total_duration_ms:.1f}ms  ")
-    lines.append(f"")
+    lines.append("")
 
     # Layer breakdown table
-    lines.append(f"## 各层耗时分解")
-    lines.append(f"")
-    lines.append(f"| 层级 | 耗时 | 严重 | 警告 | 正常 |")
-    lines.append(f"|------|------|------|------|------|")
+    lines.append("## 各层耗时分解")
+    lines.append("")
+    lines.append("| 层级 | 耗时 | 严重 | 警告 | 正常 |")
+    lines.append("|------|------|------|------|------|")
     for layer in profile.layers:
         ok = sum(1 for f in layer.findings if f.severity == Severity.OK)
         lines.append(
             f"| {layer.layer_name} | {layer.duration_ms:.1f}ms | "
             f"{layer.critical_count} | {layer.warn_count} | {ok} |"
         )
-    lines.append(f"")
+    lines.append("")
 
     # Detailed findings
-    lines.append(f"## 详细诊断")
-    lines.append(f"")
+    lines.append("## 详细诊断")
+    lines.append("")
     for layer in profile.layers:
         lines.append(f"### Layer {layer.layer_index}: {layer.layer_name}")
-        lines.append(f"")
+        lines.append("")
         for f in layer.findings:
             icon = {"ok": "✅", "warn": "⚠️", "critical": "🚨"}[f.severity.value]
             lines.append(f"- {icon} **{f.check}**: {f.value}")
             if f.recommendation:
                 lines.append(f"  > {f.recommendation}")
-        lines.append(f"")
+        lines.append("")
 
     # Optimization plan
-    lines.append(f"## 优化行动计划")
-    lines.append(f"")
-    lines.append(f"1. **紧急**: 解决所有严重问题")
-    lines.append(f"2. **重要**: 修复警告项")
-    lines.append(f"3. **优化**: 按建议微调")
-    lines.append(f"")
+    lines.append("## 优化行动计划")
+    lines.append("")
+    lines.append("1. **紧急**: 解决所有严重问题")
+    lines.append("2. **重要**: 修复警告项")
+    lines.append("3. **优化**: 按建议微调")
+    lines.append("")
 
     # Metrics if available
     if store and store.total_samples > 0:
-        lines.append(f"## 性能统计")
-        lines.append(f"")
-        lines.append(f"| 指标 | 采样数 | Avg | P50 | P95 | P99 | Min | Max |")
-        lines.append(f"|------|--------|-----|-----|-----|-----|-----|-----|")
+        lines.append("## 性能统计")
+        lines.append("")
+        lines.append("| 指标 | 采样数 | Avg | P50 | P95 | P99 | Min | Max |")
+        lines.append("|------|--------|-----|-----|-----|-----|-----|-----|")
         for metric in [store.dns, store.tcp, store.tls, store.ttfb, store.total]:
             if metric.count == 0:
                 continue
@@ -219,6 +232,6 @@ def generate_markdown_report(profile: NetworkProfile, store: MetricsStore | None
                 f"{metric.p95:.1f}{metric.unit} | {metric.p99:.1f}{metric.unit} | "
                 f"{metric.min:.1f}{metric.unit} | {metric.max:.1f}{metric.unit} |"
             )
-        lines.append(f"")
+        lines.append("")
 
     return "\n".join(lines)

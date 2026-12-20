@@ -13,13 +13,11 @@ Server-side configs (generated as files):
   - cloudflare.json     — Cloudflare optimization settings
 """
 
-import subprocess
-import sys
-import os
 import platform
-import shutil
-from dataclasses import dataclass, field
-from pathlib import Path
+import subprocess
+from dataclasses import dataclass
+
+from ..configgen import ConfigParams, params_from_target, write_configs
 
 
 @dataclass
@@ -52,9 +50,15 @@ def _is_macos() -> bool:
     return platform.system() == "Darwin"
 
 
-def optimize_dns_client() -> list[OptimizerResult]:
+def optimize_dns_client(*, dry_run: bool = False) -> list[OptimizerResult]:
     """Client-side DNS optimization."""
     results = []
+    if dry_run:
+        results.append(OptimizerResult(
+            name="DNS 缓存", category="client", applied=False,
+            details="dry-run: 将检查并建议启用快速 DNS / systemd-resolved 缓存，不修改系统"
+        ))
+        return results
 
     # macOS: check and suggest DNS
     if _is_macos():
@@ -111,9 +115,15 @@ def optimize_dns_client() -> list[OptimizerResult]:
     return results
 
 
-def optimize_tcp_client() -> list[OptimizerResult]:
+def optimize_tcp_client(*, dry_run: bool = False) -> list[OptimizerResult]:
     """Client-side TCP optimization — TFO, BBR, buffer tuning."""
     results = []
+    if dry_run:
+        results.append(OptimizerResult(
+            name="TCP 优化", category="client", applied=False,
+            details="dry-run: 将预览 TCP Fast Open / BBR / KeepAlive sysctl 变更，不写入内核参数"
+        ))
+        return results
 
     if not _is_linux() or not _check_sudo():
         if _is_macos():
@@ -162,9 +172,15 @@ def optimize_tcp_client() -> list[OptimizerResult]:
     return results
 
 
-def optimize_http_client() -> list[OptimizerResult]:
+def optimize_http_client(*, dry_run: bool = False) -> list[OptimizerResult]:
     """Client-side HTTP optimization — mostly recommendations."""
     results = []
+    if dry_run:
+        results.append(OptimizerResult(
+            name="HTTP/2 客户端", category="client", applied=False,
+            details="dry-run: 将检查 curl HTTP/2 支持，不安装或更改客户端"
+        ))
+        return results
 
     # Check if HTTP/2 capable curl is available
     has_http2_curl = False
@@ -188,299 +204,35 @@ def optimize_http_client() -> list[OptimizerResult]:
     return results
 
 
-def generate_server_configs(output_dir: str, findings_summary: dict) -> list[OptimizerResult]:
-    """Generate server-side optimization config files."""
-    results = []
-    os.makedirs(output_dir, exist_ok=True)
-
-    # 1. Nginx: gzip + brotli config
-    gzip_conf = """# ============================================================
-# 自动生成: 网络延迟优化 — Nginx 压缩配置
-# 使用方法: 将此文件内容加入 nginx.conf 的 http 块
-# 验证: nginx -t && nginx -s reload
-# ============================================================
-
-# ---- Gzip 压缩 ----
-gzip on;
-gzip_vary on;
-gzip_proxied any;
-gzip_comp_level 6;
-gzip_min_length 256;
-gzip_types
-    text/plain
-    text/css
-    text/xml
-    text/javascript
-    application/javascript
-    application/json
-    application/xml
-    application/rss+xml
-    image/svg+xml
-    font/ttf
-    font/otf;
-
-# ---- Brotli 压缩 (需 ngx_brotli 模块) ----
-# 安装: https://github.com/google/ngx_brotli
-# brotli on;
-# brotli_comp_level 6;
-# brotli_types text/plain text/css text/xml text/javascript
-#              application/javascript application/json image/svg+xml;
-
-# ---- 静态资源缓存 ----
-location ~* \\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header Vary "Accept-Encoding";
-}
-"""
-    with open(os.path.join(output_dir, "nginx-gzip.conf"), "w") as f:
-        f.write(gzip_conf)
-    results.append(OptimizerResult(
-        name="Nginx 压缩", category="server-config", applied=True,
-        details="已生成 nginx-gzip.conf，启用 Gzip + Brotli 压缩",
-        config_file=os.path.join(output_dir, "nginx-gzip.conf")
-    ))
-
-    # 2. Nginx: Cache headers + ETag
-    cache_conf = """# ============================================================
-# 自动生成: 网络延迟优化 — Nginx 缓存配置
-# 使用方法: 将此文件内容加入 nginx.conf 的 server 块
-# ============================================================
-
-# ---- ETag (默认开启) ----
-etag on;
-
-# ---- 静态资源强缓存 ----
-location ~* \\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2)$ {
-    expires 365d;
-    add_header Cache-Control "public, max-age=31536000, immutable";
-}
-
-# ---- HTML 文件协商缓存 ----
-location ~* \\.html$ {
-    expires 1h;
-    add_header Cache-Control "public, max-age=3600, must-revalidate";
-}
-
-# ---- API 响应缓存 (可调) ----
-# location /api/ {
-#     expires 5m;
-#     add_header Cache-Control "public, max-age=300, s-maxage=300";
-# }
-
-# ---- 禁用缓存的头 ----
-add_header X-Content-Type-Options "nosniff";
-add_header X-Frame-Options "DENY";
-"""
-    with open(os.path.join(output_dir, "nginx-cache.conf"), "w") as f:
-        f.write(cache_conf)
-    results.append(OptimizerResult(
-        name="Nginx 缓存", category="server-config", applied=True,
-        details="已生成 nginx-cache.conf，启用 ETag + Cache-Control 缓存策略",
-        config_file=os.path.join(output_dir, "nginx-cache.conf")
-    ))
-
-    # 3. Nginx: HTTP/2 + keepalive
-    http2_conf = """# ============================================================
-# 自动生成: 网络延迟优化 — HTTP/2 + KeepAlive 配置
-# 使用方法: 将此文件内容加入 nginx.conf 的 server 块
-# 注意: HTTP/2 需要 SSL 证书 (仅工作在 HTTPS)
-# ============================================================
-
-server {
-    listen 443 ssl http2;       # ← http2 关键字启用 HTTP/2
-    listen [::]:443 ssl http2;  # IPv6
-
-    # ---- KeepAlive 调优 ----
-    keepalive_timeout 65;
-    keepalive_requests 1000;
-
-    # ---- SSL 优化 ----
-    ssl_session_cache shared:SSL:10m;
-    ssl_session_timeout 10m;
-    ssl_session_tickets on;     # TLS Session Resumption
-    ssl_stapling on;            # OCSP Stapling
-    ssl_stapling_verify on;
-
-    # ---- SSL 协议 (仅 TLS 1.2+) ----
-    ssl_protocols TLSv1.2 TLSv1.3;
-
-    # ---- TCP 层面优化 (需系统支持) ----
-    # Linux sysctl 需设置:
-    #   net.ipv4.tcp_fastopen = 3
-    #   net.core.default_qdisc = fq
-    #   net.ipv4.tcp_congestion_control = bbr
-}
-"""
-    with open(os.path.join(output_dir, "nginx-http2.conf"), "w") as f:
-        f.write(http2_conf)
-    results.append(OptimizerResult(
-        name="Nginx HTTP/2 + TLS", category="server-config", applied=True,
-        details="已生成 nginx-http2.conf，启用 HTTP/2 + KeepAlive + TLS 会话复用 + OCSP Stapling",
-        config_file=os.path.join(output_dir, "nginx-http2.conf")
-    ))
-
-    # 4. HTML resource hints
-    html_hints = """<!-- ============================================================
-自动生成: 网络延迟优化 — HTML Resource Hints
-使用方法: 将此片段加入 HTML <head> 中
-============================================================ -->
-
-<!-- DNS 预解析 — 提前解析关键第三方域名 -->
-<link rel="dns-prefetch" href="//fonts.googleapis.com">
-<link rel="dns-prefetch" href="//cdn.jsdelivr.net">
-<link rel="dns-prefetch" href="//api.yourdomain.com">
-
-<!-- Preconnect — 提前建立完整连接 (DNS + TCP + TLS) -->
-<link rel="preconnect" href="https://api.yourdomain.com">
-<link rel="preconnect" href="https://cdn.yourdomain.com">
-
-<!-- Preload — 提前加载首屏关键资源 -->
-<link rel="preload" href="/fonts/main.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/css/critical.css" as="style">
-
-<!-- 图片懒加载 -->
-<img src="placeholder.jpg" loading="lazy" alt="...">
-
-<!-- 脚本异步加载 -->
-<script src="/js/non-critical.js" defer></script>
-"""
-    with open(os.path.join(output_dir, "html-hints.html"), "w") as f:
-        f.write(html_hints)
-    results.append(OptimizerResult(
-        name="HTML Resource Hints", category="server-config", applied=True,
-        details="已生成 html-hints.html，包含 dns-prefetch / preconnect / preload 片段",
-        config_file=os.path.join(output_dir, "html-hints.html")
-    ))
-
-    # 5. Cloudflare optimization
-    cloudflare_json = """{
-  "_comment": "=== Cloudflare 优化设置 (Dashboard → Speed → Optimization) ===",
-  "speed_optimizations": {
-    "auto_minify": {
-      "html": true,
-      "css": true,
-      "js": true
-    },
-    "brotli": true,
-    "rocket_loader": true,
-    "early_hints": true,
-    "http2": true,
-    "http3": true,
-    "0rtt": true,
-    "polish": "lossless",
-    "mirage": true,
-    "cache_level": "standard"
-  },
-  "_comment_caching": "=== 缓存规则 (Dashboard → Caching → Cache Rules) ===",
-  "cache_rules": [
-    {
-      "description": "静态资源 1 年缓存",
-      "expression": "(http.request.uri.path ~ \\\".*\\\\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2)$\\\")",
-      "action": "set_cache_level",
-      "value": "cache_everything",
-      "edge_ttl": {
-        "mode": "override_origin",
-        "value": 31536000
-      },
-      "browser_ttl": {
-        "mode": "override_origin",
-        "value": 31536000
-      }
-    },
-    {
-      "description": "HTML 文件 1 小时缓存",
-      "expression": "(http.request.uri.path ~ \\\".*\\\\.html$\\\")",
-      "action": "set_cache_level",
-      "value": "cache_everything",
-      "edge_ttl": {"mode": "override_origin", "value": 3600},
-      "browser_ttl": {"mode": "respect_existing_headers", "value": 3600}
+def generate_server_configs(
+    output_dir: str,
+    findings_summary: dict,
+    *,
+    target: str = "https://example.com",
+    params: ConfigParams | None = None,
+    dry_run: bool = False,
+) -> list[OptimizerResult]:
+    """Generate server-side optimization config files from Jinja templates."""
+    config_params = params or params_from_target(target, findings_summary=findings_summary)
+    planned = write_configs(output_dir, config_params, dry_run=dry_run)
+    results: list[OptimizerResult] = []
+    labels = {
+        "nginx-gzip.conf": ("Nginx 压缩", "Gzip/Brotli 压缩配置"),
+        "nginx-cache.conf": ("Nginx 缓存", "ETag + Cache-Control 缓存策略"),
+        "nginx-http2.conf": ("Nginx HTTP/2 + TLS", "HTTP/2 + KeepAlive + TLS 会话复用"),
+        "html-hints.html": ("HTML Resource Hints", "dns-prefetch / preconnect / preload 片段"),
+        "cloudflare.json": ("Cloudflare 优化", "CDN 缓存、Brotli、HTTP/3 设置"),
+        "CHECKLIST.md": ("部署清单", "完整的优化部署步骤"),
     }
-  ],
-  "_comment_security": "=== TLS 设置 (Dashboard → SSL/TLS → Edge Certificates) ===",
-  "tls_settings": {
-    "min_tls_version": "1.2",
-    "tls_1_3": true,
-    "http_strict_transport_security": {
-      "enabled": true,
-      "max_age": 31536000,
-      "include_subdomains": true,
-      "preload": true
-    }
-  },
-  "_comment_ddos": "=== 安全设置 ===",
-  "security_level": "medium",
-  "browser_integrity_check": true,
-  "always_online": true
-}
-"""
-    with open(os.path.join(output_dir, "cloudflare.json"), "w") as f:
-        f.write(cloudflare_json)
-    results.append(OptimizerResult(
-        name="Cloudflare 优化", category="server-config", applied=True,
-        details="已生成 cloudflare.json，包含 CDN 缓存、Brotli、HTTP/3、0-RTT、自动压缩等设置",
-        config_file=os.path.join(output_dir, "cloudflare.json")
-    ))
-
-    # 6. Combined optimization checklist
-    checklist = """# 📋 网络优化部署清单
-
-## 服务端 (运维执行)
-
-### Nginx 配置
-- [ ] `nginx-gzip.conf` → 加入 http 块，启用 Gzip/Brotli 压缩
-- [ ] `nginx-cache.conf` → 加入 server 块，设置 Cache-Control + ETag
-- [ ] `nginx-http2.conf` → 替换 server 块，启用 HTTP/2 + TLS 1.3 + KeepAlive
-- [ ] 验证: `nginx -t && nginx -s reload`
-
-### CDN 配置 (如用 Cloudflare)
-- [ ] `cloudflare.json` → 参考配置项在 Dashboard 中设置
-- [ ] 启用 Argo Smart Routing (付费，可减少 30%+ 延迟)
-- [ ] 启用 Tiered Cache (减少回源)
-
-### Linux 系统调优
-- [ ] TCP Fast Open: `sudo sysctl -w net.ipv4.tcp_fastopen=3`
-- [ ] BBR 拥塞控制: `sudo sysctl -w net.ipv4.tcp_congestion_control=bbr`
-- [ ] TCP 连接复用: `sudo sysctl -w net.ipv4.tcp_tw_reuse=1`
-
-## 前端 (开发执行)
-
-### HTML Head 注入
-- [ ] `html-hints.html` → 复制 <link> 标签到 HTML <head>
-- [ ] 将关键第三方域名加入 dns-prefetch
-- [ ] 将首屏 LCP 资源加入 preload
-
-### 图片优化
-- [ ] 使用 WebP/AVIF 格式
-- [ ] 非首屏图片启用 loading="lazy"
-- [ ] 响应式图片使用 srcset
-
-### JS/CSS
-- [ ] 非关键脚本使用 deferred 或 async
-- [ ] CSS 拆分 critical/non-critical
-- [ ] Bundle 分析: 移除未使用的依赖
-
-## 验证
-
-运行以下命令验证优化效果:
-
-```bash
-# 优化前基准
-netopt https://your-api.com --multi 5 --md before.md
-
-# 应用配置后验证
-netopt https://your-api.com --multi 5 --md after.md
-
-# 对比报告
-diff before.md after.md
-```
-"""
-    with open(os.path.join(output_dir, "CHECKLIST.md"), "w") as f:
-        f.write(checklist)
-    results.append(OptimizerResult(
-        name="部署清单", category="server-config", applied=True,
-        details="已生成 CHECKLIST.md，包含完整的优化部署步骤",
-        config_file=os.path.join(output_dir, "CHECKLIST.md")
-    ))
-
+    action = "dry-run: 将生成" if dry_run else "已生成"
+    for path, _content in planned:
+        filename = path.rsplit("/", 1)[-1]
+        name, detail = labels.get(filename, (filename, "配置文件"))
+        results.append(OptimizerResult(
+            name=name,
+            category="server-config",
+            applied=not dry_run,
+            details=f"{action} {filename}，{detail}",
+            config_file=path,
+        ))
     return results
