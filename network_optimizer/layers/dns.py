@@ -11,8 +11,6 @@ Checks:
 import socket
 import time
 import subprocess
-import re
-import sys
 
 from ..core import LayerDiagnosis, Finding, Severity
 

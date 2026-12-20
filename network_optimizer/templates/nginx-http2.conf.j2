@@ -1,16 +1,19 @@
 # ============================================================
 # 自动生成: 网络延迟优化 — HTTP/2 + KeepAlive 配置
+# schema: netops.config.v1
+# 目标域名: {{ domain }}
 # 使用方法: 将此文件内容加入 nginx.conf 的 server 块
 # 注意: HTTP/2 需要 SSL 证书 (仅工作在 HTTPS)
 # ============================================================
 
 server {
-    listen 443 ssl http2;       # ← http2 关键字启用 HTTP/2
-    listen [::]:443 ssl http2;  # IPv6
+    listen 443 ssl{% if enable_http2 %} http2{% endif %};
+    listen [::]:443 ssl{% if enable_http2 %} http2{% endif %};
+    server_name {{ domain }}{% if www_alias %} www.{{ domain }}{% endif %};
 
     # ---- KeepAlive 调优 ----
-    keepalive_timeout 65;
-    keepalive_requests 1000;
+    keepalive_timeout {{ keepalive_timeout }};
+    keepalive_requests {{ keepalive_requests }};
 
     # ---- SSL 优化 ----
     ssl_session_cache shared:SSL:10m;

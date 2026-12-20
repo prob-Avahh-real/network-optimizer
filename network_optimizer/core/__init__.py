@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable, Optional
+from typing import Callable
 import time
 
 
@@ -49,20 +49,20 @@ class NetworkProfile:
 
     @property
     def total_duration_ms(self) -> float:
-        return sum(l.duration_ms for l in self.layers)
+        return sum(layer.duration_ms for layer in self.layers)
 
     @property
     def total_critical(self) -> int:
-        return sum(l.critical_count for l in self.layers)
+        return sum(layer.critical_count for layer in self.layers)
 
     @property
     def health_score(self) -> int:
         """0-100 score based on findings severity."""
-        total = sum(len(l.findings) for l in self.layers)
+        total = sum(len(layer.findings) for layer in self.layers)
         if total == 0:
             return 100
         critical = self.total_critical
-        warn = sum(l.warn_count for l in self.layers)
+        warn = sum(layer.warn_count for layer in self.layers)
         score = 100 - (critical * 20) - (warn * 5)
         return max(0, min(100, score))
 

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/prob-Avahh-real/network-optimizer/schemas/diagnostic-report.v1.json",
+  "title": "NetOps diagnostic report",
+  "description": "Versioned JSON diagnostic report emitted by network-optimizer --json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "schema_id",
+    "tool",
+    "tool_version",
+    "generated_at",
+    "target",
+    "timestamp",
+    "health_score",
+    "total_duration_ms",
+    "dry_run",
+    "layers"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "schema_id": {
+      "type": "string",
+      "const": "netops.diagnostic-report.v1"
+    },
+    "tool": {
+      "type": "string",
+      "const": "network-optimizer"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "number"
+    },
+    "health_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "total_duration_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "index", "duration_ms", "findings"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "index": { "type": "integer", "minimum": 1 },
+          "duration_ms": { "type": "number", "minimum": 0 },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["check", "severity", "value", "threshold", "recommendation"],
+              "properties": {
+                "check": { "type": "string" },
+                "severity": { "type": "string", "enum": ["ok", "warn", "critical"] },
+                "value": { "type": "string" },
+                "threshold": { "type": "string" },
+                "recommendation": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["count", "avg", "p50", "p95", "p99"],
+        "properties": {
+          "count": { "type": "integer", "minimum": 0 },
+          "avg": { "type": ["number", "null"] },
+          "p50": { "type": ["number", "null"] },
+          "p95": { "type": ["number", "null"] },
+          "p99": { "type": ["number", "null"] }
+        }
+      }
+    },
+    "optimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested", "applied", "dry_run", "output_dir", "planned_actions"],
+      "properties": {
+        "requested": { "type": "boolean" },
+        "applied": { "type": "boolean" },
+        "dry_run": { "type": "boolean" },
+        "output_dir": { "type": ["string", "null"] },
+        "planned_actions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -209,7 +209,7 @@ def diagnose(host: str) -> LayerDiagnosis:
                     severity=Severity.WARN,
                     value=tls_ver or "unknown",
                     threshold="TLS 1.3",
-                    recommendation=f"建议升级到 TLS 1.3 以减少握手 RTT"
+                    recommendation="建议升级到 TLS 1.3 以减少握手 RTT"
                 ))
         except Exception:
             pass

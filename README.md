@@ -1,6 +1,6 @@
 # 🔧 网络延迟优化 Agent (Network Optimizer)
 
-> 基于 5 层诊断方法论，全自动分析和优化网络延迟的 CLI 工具
+> 基于 5 层诊断方法论，全自动分析和优化网络延迟的 CLI 工具。Wave 1 起同时作为 NetOps Suite 底座：参数化配置生成、版本化 JSON 报告、`--dry-run` 安全护栏，以及吸收后的部署 / 字体 / VPS 脚本。
 
 ## 5 层诊断模型
 
@@ -15,12 +15,10 @@
 ## 快速开始
 
 ```bash
-cd network_optimizer
-
 # 诊断一个网站
 python -m network_optimizer https://example.com
 
-# 生成 JSON 报告
+# 生成版本化 JSON 报告 (schema netops.diagnostic-report.v1)
 python -m network_optimizer https://example.com --json 2>/dev/null
 
 # 多轮采样统计 (10 轮)
@@ -29,14 +27,17 @@ python -m network_optimizer https://example.com --multi 10
 # 导出 Markdown 报告
 python -m network_optimizer https://example.com --md report.md
 
-# 安静模式 (只输出摘要)
-python -m network_optimizer https://example.com --quiet
+# 预览优化，不改系统、不写配置
+python -m network_optimizer https://example.com --optimize --dry-run
+
+# 诊断 + 生成参数化服务端配置
+python -m network_optimizer https://shop.example --optimize --domain shop.example --gzip-level 5
 ```
 
 ## 输出示例
 
 ```
-🔧 网络延迟优化 Agent v0.1.0
+🔧 网络延迟优化 Agent v0.2.0
 
 ── Layer 1: DNS 解析层 (12.0ms)
   ✓ 解析耗时: 12.0ms (预算 <50ms)
@@ -60,22 +61,26 @@ network_optimizer/
 ├── network_optimizer/
 │   ├── __init__.py          # 包入口 + 版本
 │   ├── __main__.py          # CLI 主入口
-│   ├── core/
-│   │   └── __init__.py      # 数据模型 (Finding, Severity, NetworkProfile)
-│   ├── layers/
-│   │   ├── dns.py           # Layer 1: DNS 解析层
-│   │   ├── tcp_tls.py       # Layer 2: TCP/TLS 连接层
-│   │   ├── http.py          # Layer 3: HTTP/传输层
-│   │   ├── application.py   # Layer 4: 应用层
-│   │   └── monitoring.py    # Layer 5: 监测层
-│   ├── metrics/
-│   │   └── __init__.py      # 统计指标 (Metric, MetricsStore)
-│   └── report/
-│       └── __init__.py      # 报告生成 (控制台 + Markdown)
-├── SKILL.md                 # Claude Skill 指令
+│   ├── configgen.py         # 参数化 Jinja 配置生成器
+│   ├── templates/           # Nginx / Cloudflare / HTML hints 模板
+│   ├── schemas/             # 版本化 JSON 诊断报告 schema
+│   ├── core/                # 数据模型
+│   ├── layers/              # 5 层诊断
+│   ├── metrics/             # 统计指标
+│   ├── optimizer/           # 客户端优化 + 配置生成
+│   └── report/              # 控制台 / Markdown / JSON 报告
+├── scripts/
+│   ├── deploy/              # 吸收自 home-scripts
+│   ├── fonts/               # 吸收自 home-scripts
+│   └── vps/                 # 吸收自 network-tools
+├── test/                    # pytest
 ├── pyproject.toml
 └── README.md
 ```
+
+## 运维脚本
+
+见 [scripts/README.md](scripts/README.md)。mutating 脚本支持 `--dry-run`，CI 对 shell 脚本运行 ShellCheck。
 
 ## 健康评分规则
 

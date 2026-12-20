@@ -1,15 +1,17 @@
 {
   "_comment": "=== Cloudflare 优化设置 (Dashboard → Speed → Optimization) ===",
+  "schema": "netops.config.v1",
+  "domain": {{ domain | tojson }},
   "speed_optimizations": {
     "auto_minify": {
       "html": true,
       "css": true,
       "js": true
     },
-    "brotli": true,
+    "brotli": {{ enable_brotli | tojson }},
     "rocket_loader": true,
     "early_hints": true,
-    "http2": true,
+    "http2": {{ enable_http2 | tojson }},
     "http3": true,
     "0rtt": true,
     "polish": "lossless",
@@ -19,26 +21,26 @@
   "_comment_caching": "=== 缓存规则 (Dashboard → Caching → Cache Rules) ===",
   "cache_rules": [
     {
-      "description": "静态资源 1 年缓存",
-      "expression": "(http.request.uri.path ~ \".*\\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2)$\")",
+      "description": "静态资源 {{ static_expires }} 缓存",
+      "expression": "(http.request.uri.path ~ \".*\\\\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2)$\")",
       "action": "set_cache_level",
       "value": "cache_everything",
       "edge_ttl": {
         "mode": "override_origin",
-        "value": 31536000
+        "value": {{ static_max_age }}
       },
       "browser_ttl": {
         "mode": "override_origin",
-        "value": 31536000
+        "value": {{ static_max_age }}
       }
     },
     {
-      "description": "HTML 文件 1 小时缓存",
-      "expression": "(http.request.uri.path ~ \".*\\.html$\")",
+      "description": "HTML 文件 {{ html_expires }} 缓存",
+      "expression": "(http.request.uri.path ~ \".*\\\\.html$\")",
       "action": "set_cache_level",
       "value": "cache_everything",
-      "edge_ttl": {"mode": "override_origin", "value": 3600},
-      "browser_ttl": {"mode": "respect_existing_headers", "value": 3600}
+      "edge_ttl": {"mode": "override_origin", "value": {{ html_max_age }}},
+      "browser_ttl": {"mode": "respect_existing_headers", "value": {{ html_max_age }}}
     }
   ],
   "_comment_security": "=== TLS 设置 (Dashboard → SSL/TLS → Edge Certificates) ===",

@@ -9,4 +9,4 @@ Image methodology layers:
   Layer 5: 监测层 — 持续测量, RUM, 告警
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

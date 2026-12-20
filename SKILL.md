@@ -21,7 +21,7 @@ cd /sessions/wonderful-eager-bohr/mnt/Projects/network_optimizer && python -m ne
 
 For a JSON report:
 ```bash
-cd /sessions/wonderful-eager-bohr/mnt/Projects/network_optimizer && python -m network_optimizer <TARGET_URL> --json --quiet 2>/dev/null
+python -m network_optimizer <TARGET_URL> --json --quiet 2>/dev/null
 ```
 
 For multiple rounds (statistical analysis):

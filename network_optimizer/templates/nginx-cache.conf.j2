@@ -1,5 +1,7 @@
 # ============================================================
 # 自动生成: 网络延迟优化 — Nginx 缓存配置
+# schema: netops.config.v1
+# 目标域名: {{ domain }}
 # 使用方法: 将此文件内容加入 nginx.conf 的 server 块
 # ============================================================
 
@@ -8,22 +10,22 @@ etag on;
 
 # ---- 静态资源强缓存 ----
 location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2)$ {
-    expires 365d;
-    add_header Cache-Control "public, max-age=31536000, immutable";
+    expires {{ static_expires }};
+    add_header Cache-Control "public, max-age={{ static_max_age }}, immutable";
 }
 
 # ---- HTML 文件协商缓存 ----
 location ~* \.html$ {
-    expires 1h;
-    add_header Cache-Control "public, max-age=3600, must-revalidate";
+    expires {{ html_expires }};
+    add_header Cache-Control "public, max-age={{ html_max_age }}, must-revalidate";
 }
 
 # ---- API 响应缓存 (可调) ----
 # location /api/ {
-#     expires 5m;
-#     add_header Cache-Control "public, max-age=300, s-maxage=300";
+#     expires {{ api_expires }};
+#     add_header Cache-Control "public, max-age={{ api_max_age }}, s-maxage={{ api_max_age }}";
 # }
 
-# ---- 禁用缓存的头 ----
+# ---- 安全响应头 ----
 add_header X-Content-Type-Options "nosniff";
 add_header X-Frame-Options "DENY";
